@@ -250,10 +250,11 @@ void MainWindow::setupEventFilters(QObject *obj) {
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
   if (event->type() == QEvent::KeyPress) {
     QWidget *focus = QApplication::focusWidget();
-    if (qobject_cast<QLineEdit *>(focus) ||
-        qobject_cast<QTextEdit *>(focus) ||
-        qobject_cast<QPlainTextEdit *>(focus) ||
-        qobject_cast<QAbstractSpinBox *>(focus))
+    if (!m_collapseViewAction->isChecked() &&
+        (qobject_cast<QLineEdit *>(focus) ||
+         qobject_cast<QTextEdit *>(focus) ||
+         qobject_cast<QPlainTextEdit *>(focus) ||
+         qobject_cast<QAbstractSpinBox *>(focus)))
       return false;
 
     QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
