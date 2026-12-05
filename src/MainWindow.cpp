@@ -1,11 +1,15 @@
+#include <QAbstractSpinBox>
 #include <QActionGroup>
 #include <QApplication>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QLabel>
+#include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QSettings>
 #include <QSplitter>
 #include <QTabWidget>
+#include <QTextEdit>
 #include <QTimer>
 #include <QToolButton>
 #include <functional>
@@ -245,6 +249,13 @@ void MainWindow::setupEventFilters(QObject *obj) {
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
   if (event->type() == QEvent::KeyPress) {
+    QWidget *focus = QApplication::focusWidget();
+    if (qobject_cast<QLineEdit *>(focus) ||
+        qobject_cast<QTextEdit *>(focus) ||
+        qobject_cast<QPlainTextEdit *>(focus) ||
+        qobject_cast<QAbstractSpinBox *>(focus))
+      return false;
+
     QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
     // Try to propagate key press events to actions, since Qt normally ignores
     // them
