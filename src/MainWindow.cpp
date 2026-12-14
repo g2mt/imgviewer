@@ -1,17 +1,14 @@
 #include <QAbstractSpinBox>
-#include <QActionGroup>
 #include <QApplication>
-#include <QHBoxLayout>
-#include <QImage>
-#include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QSettings>
 #include <QSplitter>
 #include <QTabWidget>
 #include <QTextEdit>
 #include <QTimer>
-#include <QToolButton>
+#include <QUrl>
 #include <functional>
 #include <imgviewer/DirectoryListContainer.h>
 #include <imgviewer/ImageDetailList.h>
@@ -34,6 +31,8 @@ MainWindow::MainWindow() {
   setCentralWidget(centralWidget);
 
   m_toolbar = new QToolBar(this);
+  m_toolbar->setMovable(false);
+  m_toolbar->setFloatable(false);
   addToolBar(m_toolbar);
   setupToolbar(m_toolbar);
   setupMainLayout(mainLayout);
@@ -43,6 +42,7 @@ MainWindow::MainWindow() {
   setupEventFilters(this);
 
   QTimer::singleShot(0, [this]() {
+    m_imageView->setFocus(Qt::OtherFocusReason);
     QSettings settings;
     QString tagsPath = settings.value("tags_path", "").toString();
     QString tagsPathReplace =
@@ -50,45 +50,6 @@ MainWindow::MainWindow() {
     if (!tagsPath.isEmpty())
       filter.loadTagsFile(tagsPath, tagsPathReplace);
   });
-}
-
-void MainWindow::setupFilterMenu(QMenu *filterMenu) {
-  QActionGroup *sortGroup = new QActionGroup(this);
-  sortGroup->setExclusive(true);
-
-  auto makeSortAction = [&](const QString &text, SortBy sortBy,
-                            bool checked = false) {
-    QAction *act = filterMenu->addAction(text);
-    act->setCheckable(true);
-    act->setChecked(checked);
-    act->setData(static_cast<int>(sortBy));
-    sortGroup->addAction(act);
-    return act;
-  };
-  makeSortAction("Name", SortBy::Name, true);
-  makeSortAction("Date Created", SortBy::DateCreated);
-  makeSortAction("Date Modified", SortBy::DateModified);
-
-  filterMenu->addSeparator();
-  QAction *descAction = filterMenu->addAction("Descending");
-  descAction->setCheckable(true);
-  QAction *natAction = filterMenu->addAction("Natural Sort");
-  natAction->setCheckable(true);
-
-  auto applySort = [this, descAction, natAction]() {
-    filter.setDescending(descAction->isChecked());
-    filter.setNaturalSort(natAction->isChecked());
-  };
-
-  connect(sortGroup, &QActionGroup::triggered, this,
-          [this, applySort](QAction *action) {
-            filter.setSortBy(static_cast<SortBy>(action->data().toInt()));
-            applySort();
-          });
-  connect(descAction, &QAction::toggled, this,
-          [applySort](bool) { applySort(); });
-  connect(natAction, &QAction::toggled, this,
-          [applySort](bool) { applySort(); });
 }
 
 void MainWindow::setupToolbar(QToolBar *toolbar) {
@@ -99,18 +60,30 @@ void MainWindow::setupToolbar(QToolBar *toolbar) {
   m_backAction->setEnabled(false);
   m_forwardAction->setEnabled(false);
 
-  QWidget *spacer = new QWidget();
-  spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-  toolbar->addWidget(spacer);
+  m_locationInput = new QLineEdit();
+  m_locationInput->setPlaceholderText("Location");
+  m_locationInput->setMinimumWidth(200);
+  m_locationInput->setSizePolicy(QSizePolicy::Expanding,
+                                 QSizePolicy::Preferred);
+  toolbar->addWidget(m_locationInput);
 
-  QMenu *filterMenu = new QMenu("Filter", this);
-  setupFilterMenu(filterMenu);
-
-  QToolButton *filterBtn = new QToolButton();
-  filterBtn->setIcon(QIcon::fromTheme("view-filter"));
-  filterBtn->setPopupMode(QToolButton::InstantPopup);
-  filterBtn->setMenu(filterMenu);
-  toolbar->addWidget(filterBtn);
+  auto updateLocation = [this]() {
+    const QUrl &url = filter.currentPath();
+    m_locationInput->setText(url.isLocalFile() ? url.toLocalFile()
+                                               : url.toDisplayString());
+  };
+  connect(m_locationInput, &QLineEdit::returnPressed, this, [this]() {
+    filter.setCurrentPath(m_locationInput->text());
+    const QUrl &url = filter.currentPath();
+    m_locationInput->setText(url.isLocalFile() ? url.toLocalFile()
+                                               : url.toDisplayString());
+  });
+  connect(&filter, &Filter::changed, m_locationInput,
+          [this, updateLocation]() {
+            if (!m_locationInput->hasFocus())
+              updateLocation();
+          });
+  updateLocation();
 }
 
 void MainWindow::setupMenuBar() {
@@ -154,9 +127,6 @@ void MainWindow::setupMenuBar() {
   flipVAction->setCheckable(true);
   connect(flipVAction, &QAction::triggered, m_imageView,
           &ImageView::setFlipVertical);
-
-  QMenu *filterMenu = m_menuBar->addMenu("Fil&ter");
-  setupFilterMenu(filterMenu);
 }
 
 void MainWindow::toggleCollapseView() {
@@ -176,6 +146,7 @@ void MainWindow::setupMainLayout(QVBoxLayout *mainLayout) {
 
 void MainWindow::setupImageView(QSplitter *horizontalSplitter) {
   m_imageView = new ImageView(&filter);
+  m_imageView->setFocusPolicy(Qt::StrongFocus);
   horizontalSplitter->addWidget(m_imageView);
   horizontalSplitter->setStretchFactor(0, 6);
   horizontalSplitter->setCollapsible(0, false);

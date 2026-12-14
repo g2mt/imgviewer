@@ -2,7 +2,6 @@
 #include "Filter.h"
 #include <QKeyEvent>
 #include <QMainWindow>
-#include <QMenu>
 #include <QMenuBar>
 #include <QSplitter>
 #include <QToolBar>
@@ -10,6 +9,7 @@
 
 class ImageDetailList;
 class ImageView;
+class QLineEdit;
 
 class MainWindow : public QMainWindow {
   Filter filter;
@@ -23,10 +23,10 @@ class MainWindow : public QMainWindow {
   QAction *m_collapseViewAction = nullptr;
   QAction *m_backAction = nullptr;
   QAction *m_forwardAction = nullptr;
+  QLineEdit *m_locationInput = nullptr;
 
   void setupMenuBar();
   void setupToolbar(QToolBar *toolbar);
-  void setupFilterMenu(QMenu *filterMenu);
   void setupMainLayout(QVBoxLayout *mainLayout);
   void setupImageView(QSplitter *horizontalSplitter);
   void setupRightSplitter(QSplitter *horizontalSplitter);
