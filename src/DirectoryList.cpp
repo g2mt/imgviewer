@@ -3,6 +3,7 @@
 #include <imgviewer/Filter.h>
 
 #include <QDir>
+#include <QFileInfo>
 #include <QHeaderView>
 #include <QIcon>
 #include <qassert.h>
@@ -10,7 +11,8 @@
 
 namespace {
 
-enum { TypeRole = Qt::UserRole, DateRole = Qt::UserRole + 1 };
+enum { TypeRole = Qt::UserRole, DateRole = Qt::UserRole + 1,
+       RecursiveRole = Qt::UserRole + 2 };
 
 class DirTreeItem : public QTreeWidgetItem {
 public:
@@ -61,32 +63,78 @@ void DirectoryList::populate() {
   upItem->setData(0, TypeRole, static_cast<int>(BaseDirectoryEntry::EntryType::Up));
   upItem->setData(1, Qt::UserRole, QVariant::fromValue(upEntry));
 
+  auto appendEntry = [this](const QSharedPointer<BaseDirectoryEntry> &baseEntry,
+                            bool recursive) {
+    if (baseEntry->entryType() != BaseDirectoryEntry::EntryType::Dir &&
+        baseEntry->entryType() != DirectoryEntry::EntryType::Archive &&
+        baseEntry->entryType() != DirectoryEntry::EntryType::Pdf)
+      return;
+
+    QSharedPointer<DirectoryEntry> entry =
+        qSharedPointerCast<DirectoryEntry>(baseEntry);
+    QTreeWidgetItem *item = new DirTreeItem(this);
+    item->setData(0, TypeRole, static_cast<int>(baseEntry->entryType()));
+    item->setData(0, RecursiveRole, recursive);
+    QIcon icon;
+    if (baseEntry->entryType() == BaseDirectoryEntry::EntryType::Dir)
+      icon = QIcon::fromTheme("folder");
+    else if (baseEntry->entryType() == BaseDirectoryEntry::EntryType::Pdf)
+      icon = QIcon::fromTheme("application-pdf");
+    else
+      icon = QIcon::fromTheme("application-x-archive",
+                              QIcon::fromTheme("package-x-generic"));
+    item->setIcon(0, icon);
+    item->setText(1, baseEntry->name());
+    item->setText(2, entry->birthTime().toString(Qt::ISODate));
+    item->setText(3, entry->lastModified().toString(Qt::ISODate));
+    item->setData(2, DateRole, entry->birthTime());
+    item->setData(3, DateRole, entry->lastModified());
+    item->setData(1, Qt::UserRole, QVariant::fromValue(entry));
+  };
+
   const auto &entries = m_filter->dirEntries();
-  for (const auto &base_entry : entries) {
-    if (base_entry->entryType() == BaseDirectoryEntry::EntryType::Dir ||
-        base_entry->entryType() == DirectoryEntry::EntryType::Archive ||
-        base_entry->entryType() == DirectoryEntry::EntryType::Pdf) {
+  for (const auto &entry : entries)
+    appendEntry(entry, false);
+
+  if (m_recursiveSearch) {
+    for (const auto &baseEntry : entries) {
+      if (baseEntry->entryType() != BaseDirectoryEntry::EntryType::Dir)
+        continue;
+
       QSharedPointer<DirectoryEntry> entry =
-          qSharedPointerCast<DirectoryEntry>(base_entry);
-      QTreeWidgetItem *item = new DirTreeItem(this);
-      item->setData(0, TypeRole, static_cast<int>(base_entry->entryType()));
-      QIcon icon;
-      if (base_entry->entryType() == BaseDirectoryEntry::EntryType::Dir)
-        icon = QIcon::fromTheme("folder");
-      else if (base_entry->entryType() ==
-               BaseDirectoryEntry::EntryType::Pdf)
-        icon = QIcon::fromTheme("application-pdf");
-      else
-        icon = QIcon::fromTheme("application-x-archive",
-                                QIcon::fromTheme("package-x-generic"));
-      item->setIcon(0, icon);
-      item->setText(1, base_entry->name());
-      item->setText(2, entry->birthTime().toString(Qt::ISODate));
-      item->setText(3, entry->lastModified().toString(Qt::ISODate));
-      item->setData(2, DateRole, entry->birthTime());
-      item->setData(3, DateRole, entry->lastModified());
-      item->setData(1, Qt::UserRole, QVariant::fromValue(entry));
+          qSharedPointerCast<DirectoryEntry>(baseEntry);
+      if (!entry->url().isLocalFile())
+        continue;
+
+      QDir subdir(entry->url().toLocalFile());
+      const QFileInfoList infos = subdir.entryInfoList(
+          QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDir::Name);
+      for (const QFileInfo &info : infos) {
+        auto childEntry = DirectoryEntry::fromFileInfo(info);
+        if (childEntry)
+          appendEntry(childEntry, true);
+      }
     }
+  }
+
+  setSearch(m_search);
+}
+
+void DirectoryList::setRecursiveSearch(bool enabled) {
+  if (m_recursiveSearch == enabled)
+    return;
+  m_recursiveSearch = enabled;
+  populate();
+}
+
+void DirectoryList::setSearch(const QString &search) {
+  m_search = search;
+  for (int i = 0; i < topLevelItemCount(); ++i) {
+    QTreeWidgetItem *item = topLevelItem(i);
+    bool visible =
+        (!item->data(0, RecursiveRole).toBool() || !search.isEmpty()) &&
+        (search.isEmpty() || item->text(1).contains(search, Qt::CaseInsensitive));
+    item->setHidden(!visible);
   }
 }
 

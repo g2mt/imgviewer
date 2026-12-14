@@ -1,8 +1,9 @@
 #include <imgviewer/DirectoryList.h>
 #include <imgviewer/DirectoryListContainer.h>
 
+#include <QHBoxLayout>
 #include <QLineEdit>
-#include <QTreeWidgetItem>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 DirectoryListContainer::DirectoryListContainer(Filter *filter, QWidget *parent)
@@ -14,20 +15,26 @@ DirectoryListContainer::DirectoryListContainer(Filter *filter, QWidget *parent)
   m_dirList = new DirectoryList(filter);
   layout->addWidget(m_dirList, 1);
 
+  QHBoxLayout *searchLayout = new QHBoxLayout();
+  searchLayout->setContentsMargins(0, 0, 0, 0);
   m_filterInput = new QLineEdit();
   m_filterInput->setPlaceholderText("Search directory...");
   m_filterInput->setClearButtonEnabled(true);
-  layout->addWidget(m_filterInput);
+  searchLayout->addWidget(m_filterInput, 1);
+
+  m_recursiveSearchButton = new QToolButton();
+  m_recursiveSearchButton->setText("Recursive");
+  m_recursiveSearchButton->setCheckable(true);
+  m_recursiveSearchButton->setToolTip("Search direct subdirectories");
+  searchLayout->addWidget(m_recursiveSearchButton);
+  layout->addLayout(searchLayout);
 
   connect(m_filterInput, &QLineEdit::textChanged, this,
           &DirectoryListContainer::filterDirectory);
+  connect(m_recursiveSearchButton, &QToolButton::toggled, m_dirList,
+          &DirectoryList::setRecursiveSearch);
 }
 
 void DirectoryListContainer::filterDirectory(const QString &text) {
-  for (int i = 0; i < m_dirList->topLevelItemCount(); ++i) {
-    QTreeWidgetItem *item = m_dirList->topLevelItem(i);
-    bool visible =
-        text.isEmpty() || item->text(1).contains(text, Qt::CaseInsensitive);
-    item->setHidden(!visible);
-  }
+  m_dirList->setSearch(text);
 }

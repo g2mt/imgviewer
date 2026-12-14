@@ -42,15 +42,16 @@ add_executable(imgviewer
 )
 target_compile_definitions(imgviewer PRIVATE -DQT_DEPRECATED_WARNINGS)
 target_include_directories(imgviewer PRIVATE src/include)
+target_link_libraries(imgviewer PRIVATE Qt6::Widgets)
 
 if(USE_LIBARCHIVE)
   find_package(LibArchive REQUIRED)
   target_compile_definitions(imgviewer PRIVATE USE_LIBARCHIVE)
-  target_link_libraries(imgviewer PRIVATE Qt6::Widgets LibArchive::LibArchive)
+  target_link_libraries(imgviewer PRIVATE LibArchive::LibArchive)
 elseif(USE_KIO)
   find_package(KF6KIO REQUIRED CONFIG)
   target_compile_definitions(imgviewer PRIVATE USE_KIO)
-  target_link_libraries(imgviewer PRIVATE Qt6::Widgets KF6::KIOCore)
+  target_link_libraries(imgviewer PRIVATE KF6::KIOCore)
 endif()
 
 if(USE_QT_PDF)

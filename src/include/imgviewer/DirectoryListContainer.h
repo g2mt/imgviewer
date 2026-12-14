@@ -4,6 +4,7 @@
 class DirectoryList;
 class Filter;
 class QLineEdit;
+class QToolButton;
 
 class DirectoryListContainer : public QWidget {
   Q_OBJECT
@@ -16,4 +17,5 @@ private slots:
 private:
   DirectoryList *m_dirList;
   QLineEdit *m_filterInput;
+  QToolButton *m_recursiveSearchButton;
 };
