@@ -2,6 +2,7 @@
 #include <imgviewer/DirectoryListContainer.h>
 
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLineEdit>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -23,8 +24,10 @@ DirectoryListContainer::DirectoryListContainer(Filter *filter, QWidget *parent)
   searchLayout->addWidget(m_filterInput, 1);
 
   m_recursiveSearchButton = new QToolButton();
-  m_recursiveSearchButton->setText("Recursive");
+  m_recursiveSearchButton->setIcon(QIcon::fromTheme("folder-open"));
+  m_recursiveSearchButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
   m_recursiveSearchButton->setCheckable(true);
+  m_recursiveSearchButton->setAccessibleName("Recursive search");
   m_recursiveSearchButton->setToolTip("Search direct subdirectories");
   searchLayout->addWidget(m_recursiveSearchButton);
   layout->addLayout(searchLayout);
