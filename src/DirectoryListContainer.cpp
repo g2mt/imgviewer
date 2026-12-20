@@ -28,7 +28,7 @@ DirectoryListContainer::DirectoryListContainer(Filter *filter, QWidget *parent)
   m_recursiveSearchButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
   m_recursiveSearchButton->setCheckable(true);
   m_recursiveSearchButton->setAccessibleName("Recursive search");
-  m_recursiveSearchButton->setToolTip("Search direct subdirectories");
+  m_recursiveSearchButton->setToolTip("Search subdirectories recursively");
   searchLayout->addWidget(m_recursiveSearchButton);
   layout->addLayout(searchLayout);
 

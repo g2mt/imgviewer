@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <functional>
 #include <QHeaderView>
 #include <QIcon>
 #include <qassert.h>
@@ -97,6 +98,22 @@ void DirectoryList::populate() {
     appendEntry(entry, false);
 
   if (m_recursiveSearch) {
+    // Walk the whole subtree so the search can find entries at any depth.
+    std::function<void(const QString &)> collect =
+        [&](const QString &dirPath) {
+          const QFileInfoList infos = QDir(dirPath).entryInfoList(
+              QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDir::Name);
+          for (const QFileInfo &info : infos) {
+            auto childEntry = DirectoryEntry::fromFileInfo(info);
+            if (!childEntry)
+              continue;
+            if (childEntry->entryType() ==
+                BaseDirectoryEntry::EntryType::Dir)
+              collect(info.absoluteFilePath());
+            appendEntry(childEntry, true);
+          }
+        };
+
     for (const auto &baseEntry : entries) {
       if (baseEntry->entryType() != BaseDirectoryEntry::EntryType::Dir)
         continue;
@@ -106,14 +123,7 @@ void DirectoryList::populate() {
       if (!entry->url().isLocalFile())
         continue;
 
-      QDir subdir(entry->url().toLocalFile());
-      const QFileInfoList infos = subdir.entryInfoList(
-          QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDir::Name);
-      for (const QFileInfo &info : infos) {
-        auto childEntry = DirectoryEntry::fromFileInfo(info);
-        if (childEntry)
-          appendEntry(childEntry, true);
-      }
+      collect(entry->url().toLocalFile());
     }
   }
 
